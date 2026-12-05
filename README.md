@@ -1,73 +1,171 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="200" alt="Nest Logo" /></a>
-</p>
+# Real Estate Assistant API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A NestJS REST API that proxies two OpenAI surfaces: Chat Completions and the Assistants API (threads and runs). The package is named `real-estate-assistant`; the server itself has no listing search, valuation, or other real-estate domain logic. Whatever the configured assistant knows comes from the assistant you create in the OpenAI dashboard.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://coveralls.io/github/nestjs/nest?branch=master" target="_blank"><img src="https://coveralls.io/repos/github/nestjs/nest/badge.svg?branch=master#9" alt="Coverage" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## What it does
 
-## Description
+- **Chat completions** (`POST /api/openai/chat`): sends one user message to `gpt-3.5-turbo` (or `gpt-4` / `gpt-4-turbo`) and returns the text. No conversation history is stored.
+- **Assistant threads**: `POST /api/openai/create-thread` creates an OpenAI thread. `POST /api/openai/send-message` appends a user message, starts a run with `OPENAI_ASSISTANT_ID`, and polls until the run finishes or 60 seconds pass, then returns the assistant text.
+- **Root route** (`GET /api`): the default Nest starter response, `Hello World!`.
+- Request bodies are validated with class-validator. CORS is enabled. There is no authentication on these routes.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Architecture
 
-## Installation
+The application follows NestJS modular architecture:
 
+- **OpenAI Module**: Handles all OpenAI API interactions
+  - `OpenaiController`: REST endpoints for chat and assistant operations
+  - `OpenaiService`: Core business logic for OpenAI API calls
+  - DTOs with validation decorators for request validation
+- **Configuration**: Environment-based configuration using `@nestjs/config`
+- **Global API Prefix**: All endpoints prefixed with `/api`
+
+## Prerequisites
+
+- Node.js (v18 or higher recommended)
+- Yarn package manager
+- OpenAI API key
+- OpenAI Assistant ID (for assistant endpoints)
+
+## Setup
+
+1. Clone the repository and install dependencies:
 ```bash
-$ yarn install
+git clone https://github.com/ohadstoller/real-estate-bot.git
+cd real-estate-bot
+yarn install
 ```
 
-## Running the app
+2. Configure environment variables:
+
+Copy `.env.example` to `.env` and fill in your values:
 
 ```bash
-# development
-$ yarn run start
-
-# watch mode
-$ yarn run start:dev
-
-# production mode
-$ yarn run start:prod
+cp .env.example .env
 ```
 
-## Test
+`OPENAI_API_KEY` is required at startup. `OPENAI_ASSISTANT_ID` is read only when a message is sent to a thread. `PORT` defaults to `3000`. Copy the placeholders; do not commit real keys.
+
+## Running the Application
 
 ```bash
-# unit tests
-$ yarn run test
+# Development mode with hot reload
+yarn start:dev
 
-# e2e tests
-$ yarn run test:e2e
+# Production mode
+yarn start:prod
 
-# test coverage
-$ yarn run test:cov
+# Debug mode
+yarn start:debug
 ```
 
-## Support
+The API will be available at `http://localhost:3000/api`
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+## API Endpoints
 
-## Stay in touch
+### `GET /api`
 
-- Author - [Kamil Myśliwiec](https://kamilmysliwiec.com)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Returns `Hello World!`.
+
+### OpenAI Endpoints
+
+#### `POST /api/openai/chat`
+Performs a simple chat completion with OpenAI.
+
+**Request Body:**
+```json
+{
+  "message": "Hello",
+  "model": "gpt-3.5-turbo"
+}
+```
+
+- `message` (required): The message to send
+- `model` (optional): OpenAI model to use (gpt-3.5-turbo, gpt-4, gpt-4-turbo). Defaults to gpt-3.5-turbo
+
+**Response:**
+```json
+{
+  "response": "..."
+}
+```
+
+#### `POST /api/openai/create-thread`
+Creates a new conversation thread for assistant interactions.
+
+**Response:**
+```json
+{
+  "threadId": "thread_abc123xyz"
+}
+```
+
+#### `POST /api/openai/send-message`
+Sends a message to an existing assistant thread and waits for the assistant's response.
+
+**Request Body:**
+```json
+{
+  "threadId": "thread_abc123xyz",
+  "message": "Hello"
+}
+```
+
+**Response:**
+```json
+{
+  "response": "..."
+}
+```
+
+## Testing
+
+Unit tests cover the root controller and do not call OpenAI. The e2e suite boots `AppModule`, so `OPENAI_API_KEY` must be set or startup throws before the request runs. Neither suite calls the OpenAI endpoints.
+
+```bash
+# Unit tests
+yarn test
+
+# E2E tests
+yarn test:e2e
+
+# Test coverage
+yarn test:cov
+
+# Watch mode
+yarn test:watch
+```
+
+## Development
+
+```bash
+# Format code
+yarn format
+
+# Lint and fix
+yarn lint
+
+# Build
+yarn build
+```
+
+## Project Structure
+
+```
+src/
+├── app.module.ts           # Root application module
+├── main.ts                 # Application entry point
+└── openai/                 # OpenAI integration module
+    ├── constants/          # Constants and configurations
+    ├── dto/                # Data Transfer Objects with validation
+    ├── types/              # TypeScript type definitions
+    ├── openai.controller.ts
+    ├── openai.service.ts
+    └── openai.module.ts
+```
 
 ## License
 
-Nest is [MIT licensed](LICENSE).
+MIT License - Copyright (c) 2024 Ohad Stoller
+
+See [LICENSE](LICENSE) file for details.
