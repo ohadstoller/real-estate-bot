@@ -1,14 +1,13 @@
 # Real Estate Assistant API
 
-A NestJS-based REST API that integrates with OpenAI's Chat Completions and Assistants APIs. This service provides endpoints for simple chat interactions and persistent assistant conversations using OpenAI's thread-based assistant system.
+A NestJS REST API that proxies two OpenAI surfaces: Chat Completions and the Assistants API (threads and runs). The package is named `real-estate-assistant`; the server itself has no listing search, valuation, or other real-estate domain logic. Whatever the configured assistant knows comes from the assistant you create in the OpenAI dashboard.
 
-## Features
+## What it does
 
-- **Chat Completions**: Simple one-off chat interactions with OpenAI models
-- **Assistant Threads**: Persistent conversation threads with OpenAI Assistants
-- **Input Validation**: Request validation using class-validator
-- **Error Handling**: Comprehensive error handling and logging
-- **CORS Support**: Enabled for cross-origin requests
+- **Chat completions** (`POST /api/openai/chat`): sends one user message to `gpt-3.5-turbo` (or `gpt-4` / `gpt-4-turbo`) and returns the text. No conversation history is stored.
+- **Assistant threads**: `POST /api/openai/create-thread` creates an OpenAI thread. `POST /api/openai/send-message` appends a user message, starts a run with `OPENAI_ASSISTANT_ID`, and polls until the run finishes or 60 seconds pass, then returns the assistant text.
+- **Root route** (`GET /api`): the default Nest starter response, `Hello World!`.
+- Request bodies are validated with class-validator. CORS is enabled. There is no authentication on these routes.
 
 ## Architecture
 
@@ -30,18 +29,14 @@ The application follows NestJS modular architecture:
 
 ## Setup
 
-1. Clone the repository:
+1. Clone the repository and install dependencies:
 ```bash
-git clone <repository-url>
-cd real-estate-assistant
-```
-
-2. Install dependencies:
-```bash
+git clone https://github.com/ohadstoller/real-estate-bot.git
+cd real-estate-bot
 yarn install
 ```
 
-3. Configure environment variables:
+2. Configure environment variables:
 
 Copy `.env.example` to `.env` and fill in your values:
 
@@ -49,11 +44,7 @@ Copy `.env.example` to `.env` and fill in your values:
 cp .env.example .env
 ```
 
-Required environment variables:
-- `OPENAI_API_KEY`: Your OpenAI API key
-- `OPENAI_ASSISTANT_ID`: Your OpenAI Assistant ID
-- `PORT`: Application port (default: 3000)
-- `NODE_ENV`: Environment (development/production)
+`OPENAI_API_KEY` is required at startup. `OPENAI_ASSISTANT_ID` is read only when a message is sent to a thread. `PORT` defaults to `3000`. Copy the placeholders; do not commit real keys.
 
 ## Running the Application
 
@@ -72,15 +63,9 @@ The API will be available at `http://localhost:3000/api`
 
 ## API Endpoints
 
-### Health Check
+### `GET /api`
 
-#### `GET /api`
-Returns a simple health check response.
-
-**Response:**
-```
-Hello World!
-```
+Returns `Hello World!`.
 
 ### OpenAI Endpoints
 
@@ -90,7 +75,7 @@ Performs a simple chat completion with OpenAI.
 **Request Body:**
 ```json
 {
-  "message": "What are the current real estate trends?",
+  "message": "Hello",
   "model": "gpt-3.5-turbo"
 }
 ```
@@ -101,7 +86,7 @@ Performs a simple chat completion with OpenAI.
 **Response:**
 ```json
 {
-  "response": "Based on current market data..."
+  "response": "..."
 }
 ```
 
@@ -122,18 +107,20 @@ Sends a message to an existing assistant thread and waits for the assistant's re
 ```json
 {
   "threadId": "thread_abc123xyz",
-  "message": "Tell me about property valuation"
+  "message": "Hello"
 }
 ```
 
 **Response:**
 ```json
 {
-  "response": "Property valuation involves..."
+  "response": "..."
 }
 ```
 
 ## Testing
+
+Unit tests cover the root controller and do not call OpenAI. The e2e suite boots `AppModule`, so `OPENAI_API_KEY` must be set or startup throws before the request runs. Neither suite calls the OpenAI endpoints.
 
 ```bash
 # Unit tests
